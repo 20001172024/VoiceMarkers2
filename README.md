@@ -12,5 +12,47 @@ subject-wise cross-validation and reports both sets of numbers side by side.
 > **Disclaimer:** VoiceMarkers is a research and education demo. It is **not** a
 > medical device and does not diagnose, screen for or rule out Parkinson's disease
 > or any other condition. Do not use it to make health decisions.
+## Status
 
-🚧 Work in progress.
+🚧 Work in progress. Built milestone by milestone:
+
+- [x] **M0** — repo skeleton, `/health` API, dataset download, lint + CI
+- [ ] **M1** — reproduce the paper's row-level results
+- [ ] **M2** — subject-wise re-evaluation and evaluation report
+- [ ] **M3** — Parselmouth feature extraction and the deployed model
+- [ ] **M4** — prediction API
+- [ ] **M5** — frontend
+- [ ] **M6** — deployment
+- [ ] **M7** — polish
+
+## Quick start
+
+Requires Python 3.11 and Node 22.
+
+```bash
+python3.11 -m venv .venv && source .venv/bin/activate
+pip install -e "backend[dev]"
+python -m data.download          # fetches and verifies the UCI dataset
+pytest                           # backend + script tests
+cd backend && uvicorn app.main:app --reload   # http://localhost:8000/health
+```
+
+```bash
+cd frontend && npm install && npm run dev     # http://localhost:5173
+```
+
+Or run both with Docker: `cp .env.example .env && docker compose up --build`.
+
+Lint hooks: `pre-commit install` (ruff, black, prettier).
+
+## Dataset
+
+UCI Parkinson's dataset — 195 sustained-vowel recordings with 22 precomputed voice
+features, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+`data/download.py` fetches it from UCI and checks a pinned SHA-256 hash; the CSV is
+never committed or edited.
+
+> Little, M. A., McSharry, P. E., Roberts, S. J., Costello, D. A. E. and Moroz, I. M.
+> (2007). Exploiting Nonlinear Recurrence and Fractal Scaling Properties for Voice
+> Disorder Detection. *BioMedical Engineering OnLine* 6:23.
+> https://archive.ics.uci.edu/dataset/174/parkinsons
