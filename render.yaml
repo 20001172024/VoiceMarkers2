@@ -1,0 +1,23 @@
+# Render Blueprint for the VoiceMarkers API (free plan: 512 MB RAM, sleeps when idle).
+# Create it once in Render: New > Blueprint > pick this repository.
+# Render then redeploys on every push to main, after the GitHub CI checks pass.
+services:
+  - type: web
+    name: voicemarkers-api
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    envVars:
+      # The only website allowed to call the API from a browser.
+      - key: CORS_ORIGINS
+        value: https://voice-markers.vercel.app
+      # Render's proxy appends the client IP to X-Forwarded-For; the rate limiter uses it.
+      - key: FORWARDED_HOPS
+        value: "1"
+      - key: APP_ENV
+        value: production

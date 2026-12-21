@@ -3,6 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,7 +14,7 @@ class Settings(BaseSettings):
     Field names map to upper-case env vars (e.g. `cors_origins` -> `CORS_ORIGINS`).
     """
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", populate_by_name=True)
 
     app_env: str = "development"
     log_level: str = "INFO"
@@ -29,8 +30,11 @@ class Settings(BaseSettings):
     # nearest trusted proxy added); entries further left are client-controlled.
     # 0 = ignore the header and use the connection's peer address.
     forwarded_hops: int = 0
-    # Identifies the deployed build (set to the git commit by the deploy job).
-    build_sha: str = "dev"
+    # Identifies the deployed build. BUILD_SHA wins if set; on Render the commit comes
+    # from RENDER_GIT_COMMIT, which Render sets for every deploy.
+    build_sha: str = Field(
+        default="dev", validation_alias=AliasChoices("BUILD_SHA", "RENDER_GIT_COMMIT")
+    )
 
     @property
     def cors_origin_list(self) -> list[str]:

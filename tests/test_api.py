@@ -311,3 +311,11 @@ def test_spoofed_forwarded_header_cannot_dodge_the_rate_limit() -> None:
 def test_health_reports_the_build() -> None:
     with make_client(build_sha="abc123") as c:
         assert c.get("/health").json()["build"] == "abc123"
+
+
+def test_build_comes_from_render_when_build_sha_is_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("BUILD_SHA", raising=False)
+    monkeypatch.setenv("RENDER_GIT_COMMIT", "def456")
+    assert Settings().build_sha == "def456"
+    monkeypatch.setenv("BUILD_SHA", "abc123")
+    assert Settings().build_sha == "abc123"

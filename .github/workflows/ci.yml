@@ -7,17 +7,8 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  # Never cancel a run on main midway: it may be deploying.
+  # Never cancel a run on main midway: Render deploys only after its checks pass.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
-# Deploy targets. Override with repository variables (Settings > Secrets and
-# variables > Actions > Variables) if the Space or URLs change.
-env:
-  HF_SPACE: ${{ vars.HF_SPACE || 'arora2006/voicemarkers-api' }}
-  API_BASE_URL: ${{ vars.API_BASE_URL || 'https://arora2006-voicemarkers-api.hf.space' }}
-  # The frontend is deployed by Vercel's GitHub integration (project "voice-markers");
-  # this origin is the only website the API accepts browser requests from (CORS).
-  FRONTEND_URL: ${{ vars.FRONTEND_URL || 'https://voice-markers.vercel.app' }}
 
 jobs:
   python:
@@ -103,41 +94,3 @@ jobs:
       - name: Container logs
         if: always()
         run: docker logs api
-
-  deploy-backend:
-    name: Deploy backend (Hugging Face Space)
-    needs: [python, frontend, docker]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    environment: production
-    concurrency:
-      group: deploy-backend
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v7
-      - name: Check for the HF_TOKEN secret
-        id: check
-        env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
-        run: |
-          if [ -n "$HF_TOKEN" ]; then echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else echo "::notice::HF_TOKEN secret not set; skipping backend deploy (see docs/deployment.md)"; fi
-      - uses: actions/setup-python@v7
-        if: steps.check.outputs.enabled == 'true'
-        with:
-          python-version: "3.11"
-      - name: Upload to the Space
-        if: steps.check.outputs.enabled == 'true'
-        env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
-        run: |
-          pip install "huggingface_hub==2.4.0"
-          python -m deploy.deploy_space --repo-id "$HF_SPACE" --build-sha "$GITHUB_SHA" \
-            --cors-origins "$FRONTEND_URL"
-      - name: Wait until the new build is live
-        if: steps.check.outputs.enabled == 'true'
-        # The Space rebuilds its image after each upload (several minutes). Fails fast,
-        # with Hugging Face's message, if the build errors or the Space stays paused.
-        run: |
-          python -m deploy.wait_for_space --repo-id "$HF_SPACE" --api-url "$API_BASE_URL" \
-            --build-sha "$GITHUB_SHA" --timeout-minutes 30
