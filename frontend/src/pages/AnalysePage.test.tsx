@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { AnalysePage } from "./AnalysePage";
+import { act } from "react";
+import { AnalysePage, SLOW_AFTER_MS } from "./AnalysePage";
 import { jsonResponse, prediction } from "../test/fixtures";
 
 afterEach(() => vi.restoreAllMocks());
@@ -39,6 +40,26 @@ describe("AnalysePage", () => {
       target: { files: [new File(["RIFF"], "a.wav", { type: "audio/wav" })] },
     });
     expect(await screen.findByRole("alert")).toHaveTextContent("Hold the 'aaah' for longer.");
+  });
+
+  it("explains a slow first request while the server wakes up", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.spyOn(globalThis, "fetch").mockReturnValue(new Promise<Response>(() => {}));
+      render(<AnalysePage />);
+      fireEvent.click(screen.getByRole("tab", { name: "Upload a file" }));
+      fireEvent.change(screen.getByLabelText(/WAV file/), {
+        target: { files: [new File(["RIFF"], "a.wav", { type: "audio/wav" })] },
+      });
+      expect(screen.getByText(/Analysing a\.wav/)).toBeInTheDocument();
+      expect(screen.queryByText(/Waking it up/)).not.toBeInTheDocument();
+      await act(async () => {
+        vi.advanceTimersByTime(SLOW_AFTER_MS);
+      });
+      expect(screen.getByText(/Waking it up/)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("refuses files over 5 MB before uploading", async () => {

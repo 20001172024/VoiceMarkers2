@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ApiError, predictAudio } from "../api/client";
 import type { PredictionResponse } from "../api/types";
 import { Disclaimer } from "../components/Disclaimer";
@@ -10,6 +10,10 @@ import { MAX_UPLOAD_BYTES } from "../constants";
 const Results = lazy(() =>
   import("../components/Results").then((module) => ({ default: module.Results })),
 );
+
+// The free backend host sleeps when idle and takes up to a minute to wake up.
+// After this long, say so, so a slow first request doesn't look broken.
+export const SLOW_AFTER_MS = 8_000;
 
 export const SAMPLES = [
   { file: "synthetic_steady.wav", label: "Steady synthetic voice" },
@@ -66,6 +70,15 @@ export function AnalysePage() {
   }
 
   const busy = phase.kind === "analysing";
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!busy) return;
+    const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [busy]);
 
   if (phase.kind === "result") {
     return (
@@ -173,6 +186,12 @@ export function AnalysePage() {
 
         <div aria-live="polite" className="min-h-6">
           {phase.kind === "analysing" && <p className="font-medium">Analysing {phase.source}…</p>}
+          {phase.kind === "analysing" && slow && (
+            <p className="text-sm text-ink-2">
+              The free server sleeps when nobody has used it for a while. Waking it up can take up
+              to a minute; your result will appear here.
+            </p>
+          )}
           {phase.kind === "error" && (
             <p role="alert" className="rounded-md bg-error-bg p-3 text-sm text-error-ink">
               {phase.message}
