@@ -11,7 +11,7 @@ short_description: Research demo API for voice features and Parkinson's
 
 # VoiceMarkers API
 
-Backend of [VoiceMarkers](https://github.com/20001172024/VoiceMarkers), a research and
+Backend of [VoiceMarkers](https://github.com/20001172024/VoiceMarkers2), a research and
 education demo of voice-based Parkinson's disease detection with machine learning.
 
 **Not a medical device.** It does not diagnose, screen for or rule out Parkinson's disease
