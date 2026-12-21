@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     # nearest trusted proxy added); entries further left are client-controlled.
     # 0 = ignore the header and use the connection's peer address.
     forwarded_hops: int = 0
+    # A header the proxy sets to the client IP itself, used instead of
+    # X-Forwarded-For when present. On Render (behind Cloudflare): CF-Connecting-IP.
+    client_ip_header: str = ""
     # Identifies the deployed build. BUILD_SHA wins if set; on Render the commit comes
     # from RENDER_GIT_COMMIT, which Render sets for every deploy.
     build_sha: str = Field(

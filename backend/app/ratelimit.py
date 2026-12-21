@@ -58,12 +58,19 @@ class RateLimiter:
                 }
 
 
-def client_id(request: Request, forwarded_hops: int = 0) -> str:
-    """The client's IP: the `forwarded_hops`-th X-Forwarded-For entry from the right.
+def client_id(request: Request, forwarded_hops: int = 0, client_ip_header: str = "") -> str:
+    """The client's IP, as reported by the trusted proxy in front of the app.
 
-    With `forwarded_hops == 0`, or if the header has too few entries, the
-    connection's peer address is used.
+    If `client_ip_header` is set and present (e.g. Cloudflare's `CF-Connecting-IP`,
+    which Cloudflare sets itself), its value is used. Otherwise the
+    `forwarded_hops`-th X-Forwarded-For entry from the right. With
+    `forwarded_hops == 0`, or if the header has too few entries, the connection's
+    peer address is used.
     """
+    if client_ip_header:
+        value = request.headers.get(client_ip_header, "").strip()
+        if value:
+            return value
     peer = request.client.host if request.client else "unknown"
     if forwarded_hops <= 0:
         return peer

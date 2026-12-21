@@ -275,10 +275,14 @@ def test_compare_places_values_between_groups() -> None:
 # ------------------------------------------------------- proxies and build id
 
 
-def _request(xff: str | None, peer: str = "10.0.0.9"):  # type: ignore[no-untyped-def]
+def _request(  # type: ignore[no-untyped-def]
+    xff: str | None, peer: str = "10.0.0.9", cf_ip: str | None = None
+):
     from starlette.requests import Request
 
     headers = [(b"x-forwarded-for", xff.encode())] if xff is not None else []
+    if cf_ip is not None:
+        headers.append((b"cf-connecting-ip", cf_ip.encode()))
     return Request({"type": "http", "headers": headers, "client": (peer, 1234)})
 
 
@@ -304,6 +308,26 @@ def test_spoofed_forwarded_header_cannot_dodge_the_rate_limit() -> None:
     with TestClient(create_app(settings)) as c:
         first = {"X-Forwarded-For": "1.1.1.1, 9.9.9.9", **WAV}
         second = {"X-Forwarded-For": "2.2.2.2, 9.9.9.9", **WAV}  # new fake prefix, same real IP
+        assert c.post("/predict/audio", content=b"", headers=first).status_code == 400
+        assert_error(c.post("/predict/audio", content=b"", headers=second), 429, "rate_limited")
+
+
+def test_client_id_prefers_the_proxy_set_client_ip_header() -> None:
+    from app.ratelimit import client_id
+
+    request = _request("6.6.6.6, 5.5.5.5", cf_ip="7.7.7.7")
+    assert client_id(request, 1, "CF-Connecting-IP") == "7.7.7.7"
+    # Not configured: the header is ignored, so clients can't use it to dodge the limit.
+    assert client_id(request, 1) == "5.5.5.5"
+    # Configured but missing: fall back to X-Forwarded-For.
+    assert client_id(_request("6.6.6.6, 5.5.5.5"), 1, "CF-Connecting-IP") == "5.5.5.5"
+
+
+def test_rate_limit_uses_the_configured_client_ip_header() -> None:
+    settings = Settings(rate_limit_per_minute=1, client_ip_header="CF-Connecting-IP")
+    with TestClient(create_app(settings)) as c:
+        first = {"X-Forwarded-For": "1.1.1.1", "CF-Connecting-IP": "5.5.5.5", **WAV}
+        second = {"X-Forwarded-For": "2.2.2.2", "CF-Connecting-IP": "5.5.5.5", **WAV}
         assert c.post("/predict/audio", content=b"", headers=first).status_code == 400
         assert_error(c.post("/predict/audio", content=b"", headers=second), 429, "rate_limited")
 

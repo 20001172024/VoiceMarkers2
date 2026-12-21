@@ -41,7 +41,8 @@ Both hosts deploy from GitHub; neither needs a token or a GitHub secret:
 | Variable | Value | Purpose |
 |---|---|---|
 | `CORS_ORIGINS` | `https://voice-markers.vercel.app` | the only website allowed to call the API from a browser |
-| `FORWARDED_HOPS` | `1` | the rate limiter takes the client IP from the entry Render's proxy appends to `X-Forwarded-For` |
+| `CLIENT_IP_HEADER` | `CF-Connecting-IP` | Render sits behind Cloudflare, which sets this header to the visitor's IP; the rate limiter counts per this IP |
+| `FORWARDED_HOPS` | `0` | `X-Forwarded-For` isn't used: on Render its last entry is a proxy address that changes per request |
 | `APP_ENV` | `production` | |
 
 Render sets `PORT` and `RENDER_GIT_COMMIT` itself; `/health` reports the commit as `build`.
@@ -79,7 +80,8 @@ After the Blueprint's first build, check that:
 | `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated allowed browser origins |
 | `MAX_UPLOAD_MB` | `5` | Upload size limit |
 | `RATE_LIMIT_PER_MINUTE` | `10` | Prediction requests per client per minute (0 = off) |
-| `FORWARDED_HOPS` | `0` | Trusted proxies in front of the app (1 on Render) |
+| `FORWARDED_HOPS` | `0` | Trusted proxies in front of the app (counted from the right of `X-Forwarded-For`) |
+| `CLIENT_IP_HEADER` | empty | Header the proxy sets to the client IP; takes precedence when present |
 | `MODEL_PATH` | `backend/models/` | Directory with `model.joblib` and `model_metadata.json` |
 | `BUILD_SHA` | `RENDER_GIT_COMMIT`, else `dev` | Build identifier shown by `/health` |
 

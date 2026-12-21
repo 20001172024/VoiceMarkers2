@@ -16,8 +16,11 @@ services:
       # The only website allowed to call the API from a browser.
       - key: CORS_ORIGINS
         value: https://voice-markers.vercel.app
-      # Render's proxy appends the client IP to X-Forwarded-For; the rate limiter uses it.
+      # Render sits behind Cloudflare, which sets CF-Connecting-IP to the visitor's IP.
+      # The rate limiter uses it; X-Forwarded-For's last entry is a proxy, not the visitor.
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP
       - key: FORWARDED_HOPS
-        value: "1"
+        value: "0"
       - key: APP_ENV
         value: production
