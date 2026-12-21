@@ -11,7 +11,7 @@ full-stack app, then re-checks the paper's own numbers more strictly:
 3. A model trained on the UCI Parkinson's dataset returns a probability, explains which
    features drove it (SHAP), and shows where each value sits relative to both training groups.
 
-**Live demo:** <https://voice-markers.vercel.app> · **API:** <https://arora2006-voicemarkers-api.hf.space/docs>
+**Live demo:** <https://voice-markers.vercel.app> · **API:** <https://voicemarkers-api.onrender.com/docs> (free server: the first request after a quiet spell can take up to a minute)
 
 > **Disclaimer.** VoiceMarkers is a research and education demo. It is **not a medical
 > device** and does not diagnose, screen for or rule out Parkinson's disease or any other
@@ -58,7 +58,7 @@ flowchart LR
     EVAL --> REPORT[Generated reports]
   end
   subgraph App["Online app"]
-    UI[React + Vite<br/>Vercel] -- raw audio --> API[FastAPI<br/>Hugging Face Space]
+    UI[React + Vite<br/>Vercel] -- raw audio --> API[FastAPI<br/>Render]
     API --> FEAT[Praat features<br/>in memory]
     FEAT --> MODEL[Calibrated SVM]
     MODEL --> EXP[SHAP + ranges]
@@ -80,7 +80,7 @@ features, calibration, label rule, keeping audio in memory) is in
 | Backend | FastAPI, Pydantic, Uvicorn |
 | Frontend | React, Vite, TypeScript, Tailwind CSS, Recharts |
 | Testing | pytest + FastAPI test client, Vitest + Testing Library, headless-browser checks with Playwright |
-| Delivery | Docker, docker-compose, GitHub Actions, Hugging Face Spaces, Vercel |
+| Delivery | Docker, docker-compose, GitHub Actions, Render, Vercel |
 
 ## Quick start
 
@@ -119,8 +119,8 @@ pre-commit run --all-files          # ruff, black, prettier
 ```
 
 CI runs all of these on every push and pull request. It also builds the production Docker
-image and smoke-tests it (health check, WAV and WebM predictions, non-root user), and
-**deploys automatically on merge to `main`**. See [docs/deployment.md](docs/deployment.md).
+image and smoke-tests it (health check, WAV and WebM predictions, non-root user). Once
+it passes on `main`, **Render and Vercel deploy automatically**. See [docs/deployment.md](docs/deployment.md).
 
 ## API
 
@@ -146,7 +146,7 @@ research/   paper reproduction, subject-wise evaluation, feature validation, tra
 data/       dataset download (UCI, hash-checked) and synthetic sample generator
 backend/    FastAPI app: audio/ (decode, validate, Praat features), ml/ (model, SHAP), api/
 frontend/   React app: pages, recorder hook, charts, typed API client
-deploy/     Hugging Face Space deploy script
+deploy/     optional Hugging Face Space deploy scripts (Render deploys from render.yaml)
 docs/       evaluation report, architecture, limitations, deployment guide
 ```
 

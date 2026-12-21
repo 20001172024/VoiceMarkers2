@@ -82,7 +82,7 @@ flowchart LR
 | **Raw request body instead of multipart upload** | Starlette writes multipart uploads over 1 MB to a temporary file on disk. Reading the body into memory keeps the "never stored" promise. |
 | **Hand-written rate limiter** | Fixed per-minute windows, about 30 lines, no dependency. It counts per process, which is fine for one free-tier instance. |
 | **Generated reports** (`report.py` writes `docs/evaluation.md`, the README table and the frontend's summary JSON) | No result is typed by hand, so the documentation can't drift from the actual runs. |
-| **Hugging Face Space for the backend** | Its free tier has 16 GB of RAM. The backend needs about 500 MB with SHAP, numba and Praat, more than the 512 MB some free hosts give. |
+| **Render for the backend** | Free, deploys from GitHub after CI passes, and the backend fits its 512 MB: it peaks at about 356 MB with SHAP, numba and Praat. Resampling calls `soxr` directly, because `librosa.resample` loaded about 190 MB more on first use. The cost is a cold start of up to a minute after 15 idle minutes. |
 
 ## Code map
 
@@ -100,5 +100,6 @@ flowchart LR
 | `backend/app/ml/` | Model loading, prediction, SHAP explanations and feature ranges |
 | `backend/app/api/` | Routers, schemas, error handlers and dependencies |
 | `frontend/src/` | Pages, recorder hook, charts and API client |
-| `deploy/deploy_space.py` | Stage and upload the backend to the Hugging Face Space |
+| `render.yaml` | Render Blueprint for the backend web service |
+| `deploy/deploy_space.py` | Optional: stage and upload the backend to a Hugging Face Space |
 | `.github/workflows/ci.yml` | Lint, tests, Docker smoke test, deploys on `main` |

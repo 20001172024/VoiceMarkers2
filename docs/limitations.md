@@ -61,7 +61,7 @@ of importance.
 ## 6. Engineering limits
 
 - **Rate limiting** is in memory and per process (10 per minute per client IP).
-- **Cold starts:** the free Hugging Face Space sleeps after about 48 hours idle, so the
-  first request afterwards waits for it to start.
+- **Cold starts:** the free Render service sleeps after about 15 minutes idle, so the
+  first request afterwards can take up to a minute while it starts.
 - **Microphone recording** is tested with a mocked `MediaRecorder`. Real-device behaviour
   varies by browser.

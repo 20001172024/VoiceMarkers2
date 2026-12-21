@@ -2,56 +2,51 @@
 
 | Part | Host | URL |
 |---|---|---|
-| Backend (FastAPI, Docker) | Hugging Face Spaces (free CPU) | `https://arora2006-voicemarkers-api.hf.space` |
+| Backend (FastAPI, Docker) | Render (free web service, `render.yaml`) | `https://voicemarkers-api.onrender.com` |
 | Frontend (static Vite build) | Vercel (free, project `voice-markers`) | `https://voice-markers.vercel.app` |
 
-Why these hosts: the backend loads scikit-learn, SHAP (with numba) and Praat, about 500 MB
-in memory. The free Hugging Face CPU Space has 16 GB, while free tiers with 512 MB (such
-as Render's) would run out of memory and also sleep when idle. The frontend is plain
-static files, which any static host serves well.
+Why these hosts: both are free and deploy straight from GitHub. Render's free plan has
+512 MB of RAM. The backend (scikit-learn, SHAP with numba, Praat) peaks at about 356 MB
+while analysing a browser recording, measured locally. It used to peak at about 576 MB,
+because `librosa.resample` loads about 190 MB of extra modules on first use. Resampling
+now calls `soxr` directly with librosa's own default settings, which gives bit-identical
+audio. The trade-off: the free service sleeps after about 15 minutes without traffic.
+The frontend is plain static files, which any static host serves well.
 
 ## How deploys happen
 
-The backend is deployed by `.github/workflows/ci.yml`; the frontend by Vercel's GitHub integration:
+Both hosts deploy from GitHub; neither needs a token or a GitHub secret:
 
-1. **On every push and pull request:** Python lint and tests, frontend checks, and a
-   **Docker smoke test**. The smoke test builds the production image, starts it, checks
-   `/health`, sends the sample WAV and a WebM file to `/predict/audio`, and checks that
-   the container runs as a non-root user.
-2. **On a push to `main` (after all of the above pass):**
-   - **deploy-backend:** `deploy/deploy_space.py`
-     1. sets the Space variables;
-     2. uploads the Dockerfile, the `app/` package and the model to the Space in one commit;
-     3. waits until `/health` reports the new commit as its `build`. The Space rebuilds its
-        image after every upload, which takes several minutes.
+1. **On every push and pull request:** `.github/workflows/ci.yml` runs Python lint and
+   tests, frontend checks, and a **Docker smoke test**. The smoke test builds the
+   production image, starts it, checks `/health`, sends the sample WAV and a WebM file to
+   `/predict/audio`, and checks that the container runs as a non-root user.
+2. **Backend:** Render builds `backend/Dockerfile` and deploys each push to `main`
+   **after the GitHub checks pass** (`autoDeployTrigger: checksPass` in `render.yaml`).
+   It switches traffic only when the new build answers `/health`.
 3. **Frontend:** Vercel's GitHub integration builds `frontend/` and deploys every push to
    `main` to production (and every other branch or PR to a preview URL). The API address is
-   the Vercel project variable `VITE_API_BASE_URL`, set to the Space's URL.
-
-If `HF_TOKEN` is missing, the backend deploy job prints a notice and skips without failing.
+   the Vercel project variable `VITE_API_BASE_URL`, set to the Render URL.
 
 ## One-time setup
 
-### 1. Hugging Face Space (backend)
+### 1. Render (backend)
 
-1. Create the Space at <https://huggingface.co/new-space>:
-   - owner `arora2006`, name `voicemarkers-api`;
-   - SDK **Docker**, blank template;
-   - hardware **CPU basic (free)**, visibility **public**.
-2. Create a token at <https://huggingface.co/settings/tokens>:
-   - choose a **fine-grained** token;
-   - give it **write** access to this Space only.
-3. In GitHub, go to **Settings → Secrets and variables → Actions → New repository
-   secret** and add `HF_TOKEN` with that token.
-
-You don't need to edit anything in the Space by hand: each deploy replaces its files
-and sets these variables.
+1. Sign in at <https://dashboard.render.com> with GitHub and give Render access to this
+   repository.
+2. **New → Blueprint**, pick this repository and apply `render.yaml`. It creates the
+   `voicemarkers-api` web service (Docker, free plan, Singapore region) with these
+   variables:
 
 | Variable | Value | Purpose |
 |---|---|---|
-| `BUILD_SHA` | the git commit | shown by `/health`, so the deploy job can tell the new build is live |
-| `FORWARDED_HOPS` | `1` | the rate limiter takes the client IP from the entry the Space's proxy appends to `X-Forwarded-For` |
-| `CORS_ORIGINS` | `FRONTEND_URL` (default `https://voice-markers.vercel.app`) | the only website allowed to call the API from a browser |
+| `CORS_ORIGINS` | `https://voice-markers.vercel.app` | the only website allowed to call the API from a browser |
+| `FORWARDED_HOPS` | `1` | the rate limiter takes the client IP from the entry Render's proxy appends to `X-Forwarded-For` |
+| `APP_ENV` | `production` | |
+
+Render sets `PORT` and `RENDER_GIT_COMMIT` itself; `/health` reports the commit as `build`.
+If Render gives the service a different URL than `voicemarkers-api.onrender.com` (the
+name was taken), use that URL in the steps below.
 
 ### 2. Vercel (frontend)
 
@@ -59,27 +54,19 @@ The Vercel project `voice-markers` is connected to this GitHub repository:
 
 - **Root Directory** `frontend`, framework **Vite**. Build settings come from
   `frontend/vercel.json`, which also sets the security headers.
-- **Environment variable** `VITE_API_BASE_URL` = `https://arora2006-voicemarkers-api.hf.space`
+- **Environment variable** `VITE_API_BASE_URL` = `https://voicemarkers-api.onrender.com`
   for Production, Preview and Development. Vite bakes it into the JavaScript bundle at
   build time, so after changing it, redeploy.
-- **Production URL:** `https://voice-markers.vercel.app`. The backend's `CORS_ORIGINS` is set
-  to this origin by the deploy job, from the `FRONTEND_URL` value in `ci.yml`. To use a
-  different domain, set a repository variable `FRONTEND_URL`.
+- **Production URL:** `https://voice-markers.vercel.app`. To use a different domain, change
+  `CORS_ORIGINS` in `render.yaml` (or in the Render dashboard) to match.
 - Preview deployments are protected by Vercel Authentication (the project default).
   The production domain is public.
 
-No Vercel token or GitHub secrets are needed.
-
-Optional repository variables, if the targets change: `HF_SPACE`
-(default `arora2006/voicemarkers-api`), `API_BASE_URL`
-(default `https://arora2006-voicemarkers-api.hf.space`) and `FRONTEND_URL`
-(default `https://voice-markers.vercel.app`).
-
 ### 3. First deploy
 
-Merge to `main` (or re-run the latest `main` workflow). Then check that:
+After the Blueprint's first build, check that:
 
-- `https://arora2006-voicemarkers-api.hf.space/health` shows `"model_loaded": true` and the
+- `https://voicemarkers-api.onrender.com/health` shows `"model_loaded": true` and the
   commit as `build`;
 - the Vercel URL loads, and "Try a sample" returns a result;
 - recording works in a real browser with a real microphone. CI can't test this.
@@ -88,26 +75,35 @@ Merge to `main` (or re-run the latest `main` workflow). Then check that:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `PORT` | `7860` in the image | Port uvicorn listens on |
+| `PORT` | `7860` in the image (Render sets its own) | Port uvicorn listens on |
 | `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated allowed browser origins |
 | `MAX_UPLOAD_MB` | `5` | Upload size limit |
 | `RATE_LIMIT_PER_MINUTE` | `10` | Prediction requests per client per minute (0 = off) |
-| `FORWARDED_HOPS` | `0` | Trusted proxies in front of the app (1 on Spaces) |
+| `FORWARDED_HOPS` | `0` | Trusted proxies in front of the app (1 on Render) |
 | `MODEL_PATH` | `backend/models/` | Directory with `model.joblib` and `model_metadata.json` |
-| `BUILD_SHA` | `dev` | Build identifier shown by `/health` |
+| `BUILD_SHA` | `RENDER_GIT_COMMIT`, else `dev` | Build identifier shown by `/health` |
 
 ## Rolling back
 
-- **Backend:** re-run the deploy workflow for an earlier commit on `main`. Or open the
-  Space's **Files → History** and revert the last commit; the Space rebuilds from it.
+- **Backend:** in Render, open the service's **Events**, choose an earlier deploy and
+  **Rollback**.
 - **Frontend:** in Vercel, open **Deployments**, choose an earlier production deployment,
   then **Promote to Production**. Or run `vercel rollback`.
 
+## Alternative: Hugging Face Spaces
+
+`deploy/deploy_space.py` and `deploy/wait_for_space.py` can still upload the backend to a
+Docker Space (16 GB free, sleeps after about 48 hours idle). They are no longer run by
+CI. Usage is in each script's docstring.
+
 ## Things to know
 
-- **Cold start:** free Spaces sleep after about 48 hours without traffic. The first
-  request after that waits while the Space starts.
-- **Rate limits are per process:** if the Space ever runs more than one worker, each
+- **Cold start:** the free Render service sleeps after about 15 minutes without traffic.
+  The first request after that waits while it starts, which can take up to a minute. The
+  frontend says so if analysing takes longer than 8 seconds.
+- **Memory headroom:** about 150 MB below the 512 MB limit. A dependency that loads a
+  large library at request time could push it over; Render then restarts the service.
+- **Rate limits are per process:** if the service ever runs more than one worker, each
   counts separately.
-- **Privacy:** the Space's logs show request lines (method, path, status) but never audio
+- **Privacy:** Render's logs show request lines (method, path, status) but never audio
   bodies. The app doesn't log request content.
