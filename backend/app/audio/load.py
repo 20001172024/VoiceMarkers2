@@ -7,9 +7,9 @@ import shutil
 import subprocess
 from dataclasses import dataclass
 
-import librosa
 import numpy as np
 import soundfile as sf
+import soxr
 
 from app.audio.errors import AudioError
 
@@ -82,5 +82,19 @@ def load_audio(data: bytes, target_sr: int = TARGET_SR) -> Audio:
             raise AudioError("decode_failed", _DECODE_MESSAGE) from exc
     mono = samples.mean(axis=1)
     if sr != target_sr and len(mono):
-        mono = librosa.resample(mono, orig_sr=sr, target_sr=target_sr)
+        mono = _resample(mono, sr, target_sr)
     return Audio(samples=mono, sample_rate=target_sr)
+
+
+def _resample(samples: np.ndarray, orig_sr: int, target_sr: int) -> np.ndarray:
+    """Resample with soxr's high-quality filter, padded or trimmed to the expected length.
+
+    This is exactly what ``librosa.resample`` does by default (``res_type="soxr_hq"``,
+    ``fix=True``), without importing librosa: its first resample call loads about
+    190 MB of extra modules, which matters on a 512 MB server.
+    """
+    resampled = soxr.resample(samples, orig_sr, target_sr, quality="soxr_hq")
+    n_samples = int(np.ceil(len(samples) * target_sr / orig_sr))
+    if len(resampled) >= n_samples:
+        return resampled[:n_samples]
+    return np.pad(resampled, (0, n_samples - len(resampled)))

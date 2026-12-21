@@ -76,7 +76,7 @@ features, calibration, label rule, keeping audio in memory) is in
 | Layer | Tools |
 |---|---|
 | ML and research | Python 3.11, scikit-learn, pandas, NumPy, SHAP, MLflow, matplotlib |
-| Audio | Parselmouth (Praat), librosa, soundfile, ffmpeg |
+| Audio | Parselmouth (Praat), soundfile, soxr, ffmpeg |
 | Backend | FastAPI, Pydantic, Uvicorn |
 | Frontend | React, Vite, TypeScript, Tailwind CSS, Recharts |
 | Testing | pytest + FastAPI test client, Vitest + Testing Library, headless-browser checks with Playwright |

@@ -11,7 +11,7 @@ import soundfile as sf
 
 from app.audio.errors import AudioError
 from app.audio.features import REPRODUCIBLE_FEATURES, extract_features
-from app.audio.load import TARGET_SR, Audio, load_audio
+from app.audio.load import TARGET_SR, Audio, _resample, load_audio
 from app.audio.validate import validate_audio, voiced_fraction
 from data.make_samples import SAMPLES, SAMPLES_DIR, VoiceSpec, synth_vowel, to_wav_bytes
 from research.dataset import FEATURE_COLUMNS
@@ -40,6 +40,23 @@ def test_load_resamples_and_mixes_to_mono() -> None:
     assert audio.samples.ndim == 1
     assert audio.sample_rate == TARGET_SR
     assert audio.duration == pytest.approx(1.0, abs=1e-3)
+
+
+@pytest.mark.parametrize("sr", [8_000, 16_000, 48_000])
+@pytest.mark.parametrize("n_samples", [1, 777, 12_345])
+def test_resampled_length_is_rounded_up(sr: int, n_samples: int) -> None:
+    samples = np.random.default_rng(0).standard_normal(n_samples)
+    out = _resample(samples, sr, TARGET_SR)
+    assert len(out) == int(np.ceil(n_samples * TARGET_SR / sr))
+
+
+def test_resampling_keeps_the_pitch() -> None:
+    sr = 48_000
+    tone = np.sin(2 * np.pi * 220 * np.arange(sr) / sr)
+    out = _resample(tone, sr, TARGET_SR)
+    spectrum = np.abs(np.fft.rfft(out))
+    peak_hz = np.argmax(spectrum) * TARGET_SR / len(out)
+    assert peak_hz == pytest.approx(220, abs=1.0)
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
