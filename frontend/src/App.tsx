@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { wakeServer } from "./api/client";
 import { PRIVACY_NOTICE, REPO_URL } from "./constants";
 import { AboutPage } from "./pages/AboutPage";
 import { AnalysePage } from "./pages/AnalysePage";
@@ -10,6 +12,8 @@ const navLink = (active: boolean) =>
 
 export default function App() {
   const route = useRoute();
+  // The free backend sleeps when idle; start waking it as soon as someone arrives.
+  useEffect(() => wakeServer(), []);
   return (
     <div className="min-h-screen bg-surface text-ink">
       <a
